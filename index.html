@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hold'em — 4 Seat Table</title>
+<title>Four Seat Hold'em</title>
 <style>
   :root {
     --felt:        #1d5c48;
@@ -215,6 +215,13 @@
   #log .hl { color: var(--text); }
   #log .win { color: var(--green); }
 
+  #rules {
+    margin: 12px 2px 0;
+    font-size: 12px;
+    color: var(--muted);
+    max-width: 62ch;
+  }
+
   /* ---------- tests ---------- */
 
   #tests { width: 100%; max-width: 760px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
@@ -231,6 +238,10 @@
   <div id="table"></div>
   <div id="controls"></div>
   <div id="log"></div>
+  <p id="rules">
+    No-limit hold'em, 1000 chips each, blinds 10/20. The button moves every hand.
+    You are at the bottom seat — act when your plate is lit.
+  </p>
 </div>
 
 <div id="tests" hidden></div>
