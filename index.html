@@ -1,0 +1,1116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hold'em — 4 Seat Table</title>
+<style>
+  :root {
+    --felt:        #1d5c48;
+    --felt-dark:   #14493a;
+    --rail:        #4a3120;
+    --bg:          #14171c;
+    --panel:       #1c2029;
+    --line:        #2c3240;
+    --text:        #e8eaf0;
+    --muted:       #8b93a6;
+    --gold:        #d8b25e;
+    --red:         #d4453f;
+    --green:       #4caf7d;
+    --blue:        #4a8fd4;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    padding: 16px;
+  }
+
+  h1 {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin: 0 0 14px;
+  }
+
+  #app { width: 100%; max-width: 940px; }
+
+  /* ---------- table ---------- */
+
+  #table {
+    position: relative;
+    height: 470px;
+    background: radial-gradient(ellipse at center, var(--felt) 0%, var(--felt-dark) 78%);
+    border: 12px solid var(--rail);
+    border-radius: 210px / 165px;
+    box-shadow: inset 0 0 70px rgba(0,0,0,.45), 0 10px 30px rgba(0,0,0,.5);
+  }
+
+  .seat {
+    position: absolute;
+    width: 178px;
+    text-align: center;
+    transition: opacity .2s;
+  }
+  .seat.bottom { bottom: 14px;  left: 50%; transform: translateX(-50%); }
+  .seat.top    { top: 14px;     left: 50%; transform: translateX(-50%); }
+  .seat.left   { left: 22px;    top: 50%;  transform: translateY(-50%); }
+  .seat.right  { right: 22px;   top: 50%;  transform: translateY(-50%); }
+
+  .seat.folded { opacity: .38; }
+  .seat.out    { opacity: .22; }
+
+  .nameplate {
+    display: inline-block;
+    min-width: 128px;
+    padding: 5px 12px;
+    background: rgba(0,0,0,.5);
+    border: 1px solid rgba(255,255,255,.1);
+    border-radius: 8px;
+  }
+  .seat.acting .nameplate {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 2px rgba(216,178,94,.28);
+  }
+  .seat.winner .nameplate {
+    border-color: var(--green);
+    box-shadow: 0 0 0 2px rgba(76,175,125,.35);
+  }
+
+  .pname  { font-weight: 600; font-size: 13px; }
+  .pchips { color: var(--gold); font-variant-numeric: tabular-nums; font-size: 13px; }
+  .ptag   { font-size: 11px; color: var(--muted); min-height: 15px; }
+
+  .hand { display: flex; gap: 4px; justify-content: center; margin: 6px 0; min-height: 62px; }
+
+  .bet {
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+    background: rgba(0,0,0,.45);
+    border-radius: 10px;
+    padding: 1px 9px;
+    display: inline-block;
+    min-height: 19px;
+    visibility: hidden;
+  }
+  .bet.show { visibility: visible; }
+
+  .dealer-btn {
+    display: inline-block;
+    width: 20px; height: 20px;
+    line-height: 19px;
+    border-radius: 50%;
+    background: #f0f0f0;
+    color: #111;
+    font-size: 10px;
+    font-weight: 800;
+    vertical-align: middle;
+    margin-left: 6px;
+  }
+
+  /* ---------- cards ---------- */
+
+  .card {
+    width: 42px; height: 60px;
+    border-radius: 5px;
+    background: #fbfbf8;
+    color: #14171c;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    box-shadow: 0 2px 5px rgba(0,0,0,.4);
+    user-select: none;
+  }
+  .card .r { font-size: 17px; font-weight: 700; }
+  .card .s { font-size: 15px; }
+  .card.red { color: var(--red); }
+  .card.back {
+    background: repeating-linear-gradient(45deg, #2f4d8a, #2f4d8a 4px, #24407a 4px, #24407a 8px);
+    border: 2px solid #f0f0f0;
+  }
+  .card.dim { opacity: .42; }
+
+  /* ---------- center ---------- */
+
+  #center {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    width: 340px;
+  }
+  #board { display: flex; gap: 6px; justify-content: center; min-height: 60px; }
+  #pot {
+    margin-top: 12px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--gold);
+    font-variant-numeric: tabular-nums;
+  }
+  #street { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+
+  /* ---------- controls ---------- */
+
+  #controls {
+    margin-top: 16px;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    min-height: 42px;
+  }
+
+  button {
+    font: inherit;
+    font-weight: 600;
+    padding: 9px 18px;
+    border-radius: 7px;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--text);
+    cursor: pointer;
+  }
+  button:hover:not(:disabled) { border-color: var(--muted); }
+  button:disabled { opacity: .35; cursor: default; }
+  button.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+  button.danger  { background: #3a2222; border-color: #55302e; color: #f0b6b3; }
+  button.small   { padding: 6px 10px; font-size: 12px; font-weight: 500; }
+
+  #raise-group { display: flex; gap: 8px; align-items: center; }
+  #raise-slider { width: 160px; accent-color: var(--gold); }
+  #raise-amount {
+    min-width: 62px;
+    text-align: right;
+    color: var(--gold);
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+  }
+
+  /* ---------- log ---------- */
+
+  #log {
+    margin-top: 14px;
+    height: 116px;
+    overflow-y: auto;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  #log .hl { color: var(--text); }
+  #log .win { color: var(--green); }
+
+  /* ---------- tests ---------- */
+
+  #tests { width: 100%; max-width: 760px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+  #tests .pass { color: var(--green); }
+  #tests .fail { color: var(--red); font-weight: 700; }
+  #tests h2 { font-size: 15px; color: var(--gold); }
+  #tests .summary { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 14px; }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <h1>Texas Hold'em</h1>
+  <div id="table"></div>
+  <div id="controls"></div>
+  <div id="log"></div>
+</div>
+
+<div id="tests" hidden></div>
+
+<script>
+"use strict";
+
+/* ============================================================
+   1. CARDS
+   A card is an integer 0..51.  rank = c >> 2  (0 = deuce … 12 = ace)
+                                suit = c & 3   (0 ♠, 1 ♥, 2 ♦, 3 ♣)
+   ============================================================ */
+
+const RANK_CHARS = "23456789TJQKA";
+const SUIT_CHARS = "shdc";
+const SUIT_GLYPH = ["♠", "♥", "♦", "♣"];
+
+const rankOf = c => c >> 2;
+const suitOf = c => c & 3;
+
+/** Parse "As", "Th", "2c" into a card integer. Used by the test suite. */
+function card(str) {
+  const r = RANK_CHARS.indexOf(str[0].toUpperCase());
+  const s = SUIT_CHARS.indexOf(str[1].toLowerCase());
+  if (r < 0 || s < 0) throw new Error("bad card: " + str);
+  return r * 4 + s;
+}
+
+function freshDeck() {
+  const d = [];
+  for (let c = 0; c < 52; c++) d.push(c);
+  return d;
+}
+
+/** Fisher-Yates, in place. */
+function shuffle(deck) {
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}
+
+/* ============================================================
+   2. HAND EVALUATION
+   score5 ranks exactly five cards into one comparable integer:
+       category * 15^5 + t1 * 15^4 + t2 * 15^3 + t3 * 15^2 + t4 * 15 + t5
+   Base 15 > 13 ranks, so a higher category always outranks a lower one.
+   ============================================================ */
+
+const CAT_HIGH_CARD = 0, CAT_PAIR = 1, CAT_TWO_PAIR = 2, CAT_TRIPS = 3,
+      CAT_STRAIGHT = 4, CAT_FLUSH = 5, CAT_FULL_HOUSE = 6, CAT_QUADS = 7,
+      CAT_STRAIGHT_FLUSH = 8;
+
+const CAT_NAMES = ["High Card", "Pair", "Two Pair", "Three of a Kind", "Straight",
+                   "Flush", "Full House", "Four of a Kind", "Straight Flush"];
+
+const CAT_UNIT = 15 * 15 * 15 * 15 * 15; // 759375
+
+function score5(cards) {
+  const ranks = cards.map(rankOf).sort((a, b) => b - a);
+  const suit0 = suitOf(cards[0]);
+  const isFlush = cards.every(c => suitOf(c) === suit0);
+
+  // Group ranks by count, ordered by count desc then rank desc. Flattening the
+  // group ranks yields the correct tiebreak order for every paired category.
+  const counts = new Map();
+  for (const r of ranks) counts.set(r, (counts.get(r) || 0) + 1);
+  const groups = [...counts.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0]);
+  const shape = groups.map(g => g[1]);
+  let tiebreak = groups.map(g => g[0]);
+
+  // Straights, including the A-2-3-4-5 wheel where the ace plays low.
+  let straightHigh = -1;
+  if (groups.length === 5) {
+    if (ranks[0] - ranks[4] === 4) straightHigh = ranks[0];
+    else if (ranks[0] === 12 && ranks[1] === 3 && ranks[4] === 0) straightHigh = 3; // five-high
+  }
+
+  let category;
+  if (straightHigh >= 0 && isFlush)              { category = CAT_STRAIGHT_FLUSH; tiebreak = [straightHigh]; }
+  else if (shape[0] === 4)                        category = CAT_QUADS;
+  else if (shape[0] === 3 && shape[1] === 2)      category = CAT_FULL_HOUSE;
+  else if (isFlush)                               category = CAT_FLUSH;
+  else if (straightHigh >= 0)                   { category = CAT_STRAIGHT; tiebreak = [straightHigh]; }
+  else if (shape[0] === 3)                        category = CAT_TRIPS;
+  else if (shape[0] === 2 && shape[1] === 2)      category = CAT_TWO_PAIR;
+  else if (shape[0] === 2)                        category = CAT_PAIR;
+  else                                            category = CAT_HIGH_CARD;
+
+  let value = category;
+  for (let i = 0; i < 5; i++) value = value * 15 + (tiebreak[i] === undefined ? 0 : tiebreak[i]);
+  return value;
+}
+
+/** All 5-card index subsets of n cards, memoised (n is only ever 5, 6 or 7). */
+const comboCache = new Map();
+function combos5(n) {
+  if (comboCache.has(n)) return comboCache.get(n);
+  const out = [];
+  for (let a = 0; a < n; a++)
+    for (let b = a + 1; b < n; b++)
+      for (let c = b + 1; c < n; c++)
+        for (let d = c + 1; d < n; d++)
+          for (let e = d + 1; e < n; e++) out.push([a, b, c, d, e]);
+  comboCache.set(n, out);
+  return out;
+}
+
+/** Best five-card score out of 5, 6 or 7 cards. */
+function bestScore(cards) {
+  if (cards.length < 5) throw new Error("need at least 5 cards");
+  if (cards.length === 5) return score5(cards);
+  let best = -1;
+  const picks = combos5(cards.length);
+  const hand = [0, 0, 0, 0, 0];
+  for (const idx of picks) {
+    for (let i = 0; i < 5; i++) hand[i] = cards[idx[i]];
+    const s = score5(hand);
+    if (s > best) best = s;
+  }
+  return best;
+}
+
+const categoryOf = score => Math.floor(score / CAT_UNIT);
+const describeScore = score => CAT_NAMES[categoryOf(score)];
+
+/* ============================================================
+   3. POTS AND SIDE POTS
+   ============================================================ */
+
+/**
+ * The excess a player bet beyond what anyone could call is never at risk, so
+ * it goes straight back. This is what makes "everyone folds to a raise" and
+ * "uncalled all-in over the top" both come out right.
+ */
+function refundUncalled(players) {
+  const amounts = players.map(p => p.totalCommitted).sort((a, b) => b - a);
+  if (amounts.length < 2 || amounts[0] <= amounts[1]) return null;
+  const excess = amounts[0] - amounts[1];
+  const p = players.find(x => x.totalCommitted === amounts[0]);
+  p.chips += excess;
+  p.totalCommitted -= excess;
+  return { player: p, amount: excess };
+}
+
+/**
+ * Layer the pot by contribution level. A player only competes for the layers
+ * they actually paid into, which is exactly the side-pot rule.
+ */
+function buildPots(players) {
+  const levels = [...new Set(players.map(p => p.totalCommitted).filter(x => x > 0))]
+    .sort((a, b) => a - b);
+  const pots = [];
+  let floor = 0;
+  for (const level of levels) {
+    let amount = 0;
+    const eligible = [];
+    for (const p of players) {
+      const paid = Math.min(p.totalCommitted, level);
+      if (paid > floor) amount += paid - floor;
+      if (p.totalCommitted >= level && !p.folded) eligible.push(p);
+    }
+    if (amount > 0) pots.push({ amount, eligible });
+    floor = level;
+  }
+  return pots;
+}
+
+/* ============================================================
+   4. GAME STATE
+   ============================================================ */
+
+const START_CHIPS  = 1000;
+const SMALL_BLIND  = 10;
+const BIG_BLIND    = 20;
+
+const PERSONAS = [
+  { label: "tight",  aggro: 0.92, callTightness: 1.35, bluff: 0.04 },
+  { label: "solid",  aggro: 1.00, callTightness: 1.00, bluff: 0.08 },
+  { label: "loose",  aggro: 1.10, callTightness: 0.70, bluff: 0.16 },
+];
+
+const params = new URLSearchParams(location.search);
+const BOT_DELAY = params.has("fast") ? 0 : 650;
+
+let state = null;
+let botTimer = null;
+
+function makePlayers() {
+  const names = ["You", "Ada", "Boris", "Cleo"];
+  return names.map((name, i) => ({
+    seat: i,
+    name,
+    isBot: i > 0,
+    persona: i > 0 ? PERSONAS[i - 1] : null,
+    chips: START_CHIPS,
+    hole: [],
+    committed: 0,        // this betting round
+    totalCommitted: 0,   // this hand
+    folded: false,
+    allIn: false,
+    acted: false,
+    out: false,          // busted, sitting out
+    lastAction: "",
+    won: 0,
+  }));
+}
+
+const inHand = p => !p.out && !p.folded;
+const totalPot = () => state.players.reduce((s, p) => s + p.totalCommitted, 0);
+
+function newGame() {
+  state = {
+    players: makePlayers(),
+    deck: [],
+    board: [],
+    street: "preflop",
+    currentBet: 0,
+    minRaise: BIG_BLIND,
+    actor: -1,
+    firstActor: 0,
+    dealer: 0,
+    handOver: false,
+    gameOver: false,
+    reveal: false,
+    handNo: 0,
+    log: [],
+  };
+  startHand();
+}
+
+function seatsInPlay() {
+  return state.players.filter(p => !p.out);
+}
+
+/** Next seat index after `from` that is still in the game. */
+function nextSeat(from) {
+  const n = state.players.length;
+  for (let i = 1; i <= n; i++) {
+    const idx = (from + i) % n;
+    if (!state.players[idx].out) return idx;
+  }
+  return from;
+}
+
+function startHand() {
+  const live = seatsInPlay();
+  if (live.length < 2) {
+    state.gameOver = true;
+    state.handOver = true;
+    log(live.length === 1 ? `<span class="win">${live[0].name} wins the table.</span>` : "Table empty.");
+    render();
+    return;
+  }
+
+  state.handNo++;
+  state.deck = shuffle(freshDeck());
+  state.board = [];
+  state.street = "preflop";
+  state.currentBet = 0;
+  state.minRaise = BIG_BLIND;
+  state.handOver = false;
+  state.reveal = false;
+
+  for (const p of state.players) {
+    p.hole = [];
+    p.committed = 0;
+    p.totalCommitted = 0;
+    p.folded = p.out;
+    p.allIn = false;
+    p.acted = false;
+    p.lastAction = "";
+    p.won = 0;
+  }
+
+  if (state.handNo > 1) state.dealer = nextSeat(state.dealer);
+  log(`<span class="hl">— Hand #${state.handNo} —</span>`);
+
+  for (const p of live) p.hole = [state.deck.pop(), state.deck.pop()];
+
+  // Heads-up reverses the blinds: the button posts the small blind and acts
+  // first before the flop, last after it.
+  const headsUp = live.length === 2;
+  const sbSeat = headsUp ? state.dealer : nextSeat(state.dealer);
+  const bbSeat = nextSeat(sbSeat);
+
+  postBlind(state.players[sbSeat], SMALL_BLIND, "small blind");
+  postBlind(state.players[bbSeat], BIG_BLIND, "big blind");
+  state.currentBet = BIG_BLIND;
+
+  // The big blind still has the option to raise, so nobody counts as "acted".
+  for (const p of live) p.acted = false;
+
+  state.firstActor = headsUp ? sbSeat : nextSeat(bbSeat);
+  state.actor = -1;
+  continueHand();
+}
+
+function postBlind(p, amount, label) {
+  const paid = Math.min(amount, p.chips);
+  p.chips -= paid;
+  p.committed += paid;
+  p.totalCommitted += paid;
+  if (p.chips === 0) p.allIn = true;
+  p.lastAction = label;
+}
+
+/* ============================================================
+   5. BETTING ENGINE
+   ============================================================ */
+
+function roundComplete() {
+  const live = state.players.filter(inHand);
+  if (live.length <= 1) return true;
+  const canAct = live.filter(p => !p.allIn);
+  if (canAct.length === 0) return true;
+  // Last player standing with nothing left to call — no point asking.
+  if (canAct.length === 1 && canAct[0].committed >= state.currentBet) return true;
+  return canAct.every(p => p.acted && p.committed === state.currentBet);
+}
+
+function nextToAct() {
+  const n = state.players.length;
+  const start = state.actor === -1 ? state.firstActor : (state.actor + 1) % n;
+  for (let i = 0; i < n; i++) {
+    const idx = (start + i) % n;
+    const p = state.players[idx];
+    if (inHand(p) && !p.allIn && (!p.acted || p.committed < state.currentBet)) return idx;
+  }
+  return -1;
+}
+
+function startStreet(name, cardsToDeal) {
+  state.street = name;
+  for (let i = 0; i < cardsToDeal; i++) state.board.push(state.deck.pop());
+  state.currentBet = 0;
+  state.minRaise = BIG_BLIND;
+  for (const p of state.players) {
+    p.committed = 0;
+    p.acted = false;
+    if (inHand(p) && !p.allIn) p.lastAction = "";
+  }
+  // Post-flop action starts left of the button — which heads-up is the big
+  // blind. nextToAct scans forward from here, so folded seats are skipped.
+  state.firstActor = nextSeat(state.dealer);
+  state.actor = -1;
+  log(`<span class="hl">${name.toUpperCase()}</span> — ${state.board.map(cardText).join(" ")}`);
+}
+
+/** Drives the hand forward until a human must act, or the hand ends. */
+function continueHand() {
+  clearTimeout(botTimer);
+  for (;;) {
+    if (state.players.filter(inHand).length <= 1) return endHand();
+    if (!roundComplete()) break;
+    if (state.street === "river") return showdown();
+    if (state.street === "preflop")   startStreet("flop", 3);
+    else if (state.street === "flop") startStreet("turn", 1);
+    else                              startStreet("river", 1);
+  }
+
+  const idx = nextToAct();
+  if (idx === -1) return endHand();
+  state.actor = idx;
+  render();
+
+  const p = state.players[idx];
+  if (p.isBot) botTimer = setTimeout(() => act(idx, decideBot(p)), BOT_DELAY);
+}
+
+/**
+ * Apply one action. `move` is {type:"fold"|"check"|"call"|"raise", to?:number}
+ * where `to` is the total this player will have committed this round.
+ */
+function act(seat, move) {
+  const p = state.players[seat];
+  if (state.handOver || !inHand(p) || p.allIn) return;
+
+  const toCall = state.currentBet - p.committed;
+
+  if (move.type === "fold") {
+    p.folded = true;
+    p.lastAction = "fold";
+    log(`${p.name} folds.`);
+
+  } else if (move.type === "check" || (move.type === "call" && toCall === 0)) {
+    p.lastAction = "check";
+    log(`${p.name} checks.`);
+
+  } else if (move.type === "call") {
+    const paid = Math.min(toCall, p.chips);
+    p.chips -= paid;
+    p.committed += paid;
+    p.totalCommitted += paid;
+    if (p.chips === 0) p.allIn = true;
+    p.lastAction = p.allIn ? `all-in ${paid}` : `call ${paid}`;
+    log(`${p.name} calls ${paid}${p.allIn ? " (all-in)" : ""}.`);
+
+  } else if (move.type === "raise") {
+    const maxTo = p.committed + p.chips;
+    const to = Math.max(Math.min(move.to, maxTo), state.currentBet);
+    const paid = to - p.committed;
+    p.chips -= paid;
+    p.committed = to;
+    p.totalCommitted += paid;
+    if (p.chips === 0) p.allIn = true;
+
+    const increase = to - state.currentBet;
+    if (increase > 0) {
+      // A full-sized raise reopens the betting for everyone behind. A short
+      // all-in does not raise the minimum for later raisers.
+      if (increase >= state.minRaise) {
+        state.minRaise = increase;
+        for (const q of state.players) if (q !== p && inHand(q) && !q.allIn) q.acted = false;
+      }
+      state.currentBet = to;
+    }
+    const verb = toCall > 0 ? "raises to" : "bets";
+    p.lastAction = p.allIn ? `all-in ${to}` : `${toCall > 0 ? "raise" : "bet"} ${to}`;
+    log(`${p.name} ${verb} ${to}${p.allIn ? " (all-in)" : ""}.`);
+  }
+
+  p.acted = true;
+  continueHand();
+}
+
+/* ============================================================
+   6. ENDING A HAND
+   ============================================================ */
+
+function awardPots() {
+  const refund = refundUncalled(state.players);
+  if (refund && refund.amount > 0) {
+    log(`${refund.player.name} takes back ${refund.amount} (uncalled).`);
+  }
+
+  const pots = buildPots(state.players);
+  const firstLeft = nextSeat(state.dealer);
+  const order = [];
+  for (let i = 0, s = firstLeft; i < state.players.length; i++, s = nextSeat(s)) order.push(s);
+
+  pots.forEach((pot, i) => {
+    if (pot.eligible.length === 0) return;
+
+    let winners;
+    if (pot.eligible.length === 1) {
+      winners = pot.eligible;
+    } else {
+      let best = -1;
+      winners = [];
+      for (const p of pot.eligible) {
+        const s = bestScore([...p.hole, ...state.board]);
+        if (s > best) { best = s; winners = [p]; }
+        else if (s === best) winners.push(p);
+      }
+    }
+
+    const share = Math.floor(pot.amount / winners.length);
+    let remainder = pot.amount - share * winners.length;
+    for (const w of winners) { w.chips += share; w.won += share; }
+    // Odd chips go to the first winner left of the button.
+    for (const seat of order) {
+      if (remainder <= 0) break;
+      const p = state.players[seat];
+      if (winners.includes(p)) { p.chips += 1; p.won += 1; remainder--; }
+    }
+
+    const label = pots.length > 1 ? (i === 0 ? "Main pot" : `Side pot ${i}`) : "Pot";
+    const how = (pot.eligible.length > 1 && state.board.length === 5)
+      ? ` with ${describeScore(bestScore([...winners[0].hole, ...state.board]))}`
+      : "";
+    log(`<span class="win">${label} ${pot.amount} → ${winners.map(w => w.name).join(", ")}${how}</span>`);
+  });
+
+  for (const p of state.players) p.totalCommitted = 0;
+}
+
+function showdown() {
+  state.reveal = true;
+  awardPots();
+  finishHand();
+}
+
+function endHand() {
+  awardPots();
+  finishHand();
+}
+
+function finishHand() {
+  state.handOver = true;
+  state.actor = -1;
+  for (const p of state.players) {
+    if (!p.out && p.chips === 0) {
+      p.out = true;
+      p.folded = true;
+      log(`${p.name} is out of chips.`);
+    }
+  }
+  if (seatsInPlay().length < 2 || state.players[0].out) state.gameOver = true;
+  render();
+}
+
+/* ============================================================
+   7. BOT AI — readable heuristics, not a solver
+   ============================================================ */
+
+function preflopStrength(hole) {
+  const a = rankOf(hole[0]), b = rankOf(hole[1]);
+  const hi = Math.max(a, b), lo = Math.min(a, b);
+  if (hi === lo) return Math.min(1, 0.5 + hi / 24);           // 22 → .50, AA → 1.0
+  let s = ((hi * 0.6 + lo * 0.4) / 12) * 0.62;
+  if (suitOf(hole[0]) === suitOf(hole[1])) s += 0.08;
+  const gap = hi - lo;
+  if (gap === 1) s += 0.06;
+  else if (gap === 2) s += 0.03;
+  return Math.min(1, s);
+}
+
+// Rough equity feel per made-hand category.
+const CAT_STRENGTH = [0.14, 0.34, 0.55, 0.68, 0.78, 0.84, 0.92, 0.97, 1.0];
+
+function postflopStrength(hole, board) {
+  const score = bestScore([...hole, ...board]);
+  const cat = categoryOf(score);
+  const top = Math.floor(score / (15 * 15 * 15 * 15)) % 15; // best tiebreak rank
+  return Math.min(1, CAT_STRENGTH[cat] + (top / 12) * 0.06);
+}
+
+function decideBot(p) {
+  const strength = state.street === "preflop"
+    ? preflopStrength(p.hole)
+    : postflopStrength(p.hole, state.board);
+
+  const toCall = state.currentBet - p.committed;
+  const pot = totalPot();
+  const potOdds = toCall > 0 ? toCall / (pot + toCall) : 0;
+  const noise = (Math.random() - 0.5) * 0.12;
+  const eff = strength * p.persona.aggro + noise;
+  const bluffing = Math.random() < p.persona.bluff;
+
+  const raiseTo = () => {
+    const sizing = Math.round((pot * (0.5 + Math.random() * 0.3)) / BIG_BLIND) * BIG_BLIND;
+    const target = Math.max(state.currentBet + state.minRaise, state.currentBet + sizing);
+    return Math.min(target, p.committed + p.chips);
+  };
+
+  if (toCall === 0) {
+    if ((eff > 0.62 || bluffing) && p.chips > 0) return { type: "raise", to: raiseTo() };
+    return { type: "check" };
+  }
+
+  // Never fold when the call is free relative to a tiny stack.
+  if (toCall >= p.chips) {
+    return eff > 0.60 ? { type: "call" } : (eff > potOdds * p.persona.callTightness ? { type: "call" } : { type: "fold" });
+  }
+
+  if (eff < potOdds * p.persona.callTightness && !bluffing) return { type: "fold" };
+  if (eff > 0.80 && Math.random() < 0.55) return { type: "raise", to: raiseTo() };
+  if (bluffing && eff < 0.4 && Math.random() < 0.35) return { type: "raise", to: raiseTo() };
+  return { type: "call" };
+}
+
+/* ============================================================
+   8. RENDERING — one function, redrawn from state
+   ============================================================ */
+
+const tableEl = document.getElementById("table");
+const controlsEl = document.getElementById("controls");
+const logEl = document.getElementById("log");
+
+const SEAT_POS = ["bottom", "left", "top", "right"];
+
+function cardText(c) {
+  return RANK_CHARS[rankOf(c)] + SUIT_GLYPH[suitOf(c)];
+}
+
+function cardHTML(c, faceDown, dim) {
+  if (faceDown) return `<div class="card back"></div>`;
+  const red = suitOf(c) === 1 || suitOf(c) === 2;
+  return `<div class="card ${red ? "red" : ""} ${dim ? "dim" : ""}">` +
+         `<span class="r">${RANK_CHARS[rankOf(c)]}</span>` +
+         `<span class="s">${SUIT_GLYPH[suitOf(c)]}</span></div>`;
+}
+
+function log(html) {
+  state.log.push(html);
+  if (state.log.length > 200) state.log.shift();
+}
+
+function render() {
+  // --- seats ---
+  const seats = state.players.map((p, i) => {
+    const classes = ["seat", SEAT_POS[i]];
+    if (p.out) classes.push("out");
+    else if (p.folded) classes.push("folded");
+    if (state.actor === i) classes.push("acting");
+    if (p.won > 0) classes.push("winner");
+
+    const cards = p.hole.length === 0 || p.out
+      ? ""
+      : p.hole.map(c => cardHTML(c, p.isBot && !state.reveal, p.folded)).join("");
+
+    const dealerBtn = state.dealer === i && !p.out ? `<span class="dealer-btn">D</span>` : "";
+    const tag = p.out ? "out" : (p.persona ? p.persona.label : "you");
+
+    return `<div class="${classes.join(" ")}">
+      ${i === 0 ? "" : `<div class="hand">${cards}</div>`}
+      <div class="nameplate">
+        <div class="pname">${p.name}${dealerBtn}</div>
+        <div class="pchips">${p.chips}</div>
+        <div class="ptag">${p.lastAction || tag}</div>
+      </div>
+      <div class="bet ${p.committed > 0 ? "show" : ""}">${p.committed}</div>
+      ${i === 0 ? `<div class="hand">${cards}</div>` : ""}
+    </div>`;
+  }).join("");
+
+  const boardCards = state.board.map(c => cardHTML(c, false, false)).join("") ||
+                     `<div style="color:rgba(255,255,255,.25);font-size:12px;letter-spacing:.2em;padding-top:22px">WAITING</div>`;
+
+  const you = state.players[0];
+  let handNote = "";
+  if (you.hole.length === 2 && state.board.length >= 3 && !you.out) {
+    handNote = ` &middot; you have ${describeScore(bestScore([...you.hole, ...state.board]))}`;
+  }
+
+  tableEl.innerHTML = seats + `
+    <div id="center">
+      <div id="board">${boardCards}</div>
+      <div id="pot">POT ${totalPot()}</div>
+      <div id="street">${state.street}${handNote}</div>
+    </div>`;
+
+  renderControls();
+
+  logEl.innerHTML = state.log.slice(-40).map(l => `<div>${l}</div>`).join("");
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+function renderControls() {
+  if (state.gameOver) {
+    const you = state.players[0];
+    const msg = you.out ? "You busted." : "You take the table.";
+    controlsEl.innerHTML = `<span style="color:var(--gold);font-weight:600">${msg}</span>
+      <button class="primary" id="btn-restart">New game</button>`;
+    document.getElementById("btn-restart").onclick = () => { newGame(); };
+    return;
+  }
+
+  if (state.handOver) {
+    controlsEl.innerHTML = `<button class="primary" id="btn-next">Next hand</button>`;
+    document.getElementById("btn-next").onclick = () => startHand();
+    return;
+  }
+
+  const you = state.players[0];
+  if (state.actor !== 0 || !inHand(you) || you.allIn) {
+    const who = state.actor >= 0 ? state.players[state.actor].name : "";
+    controlsEl.innerHTML = `<span style="color:var(--muted)">${who ? who + " is thinking…" : ""}</span>`;
+    return;
+  }
+
+  const toCall = Math.min(state.currentBet - you.committed, you.chips);
+  const maxTo = you.committed + you.chips;
+  const minTo = Math.min(state.currentBet + state.minRaise, maxTo);
+  const canRaise = you.chips > toCall;
+  const pot = totalPot();
+
+  controlsEl.innerHTML = `
+    <button class="danger" id="btn-fold">Fold</button>
+    <button id="btn-call">${toCall === 0 ? "Check" : `Call ${toCall}`}</button>
+    ${canRaise ? `
+      <span id="raise-group">
+        <input type="range" id="raise-slider" min="${minTo}" max="${maxTo}" step="${BIG_BLIND}" value="${minTo}">
+        <span id="raise-amount">${minTo}</span>
+        <button class="primary" id="btn-raise">${state.currentBet === 0 ? "Bet" : "Raise"}</button>
+        <button class="small" id="btn-half">½ pot</button>
+        <button class="small" id="btn-pot">Pot</button>
+        <button class="small" id="btn-allin">All-in</button>
+      </span>` : ""}
+  `;
+
+  document.getElementById("btn-fold").onclick = () => act(0, { type: "fold" });
+  document.getElementById("btn-call").onclick = () => act(0, { type: toCall === 0 ? "check" : "call" });
+
+  if (!canRaise) return;
+
+  const slider = document.getElementById("raise-slider");
+  const amountEl = document.getElementById("raise-amount");
+  const setTo = v => {
+    const clamped = Math.max(minTo, Math.min(maxTo, v));
+    slider.value = clamped;
+    amountEl.textContent = clamped;
+  };
+  slider.oninput = () => { amountEl.textContent = slider.value; };
+  document.getElementById("btn-half").onclick  = () => setTo(Math.round((state.currentBet + pot * 0.5) / BIG_BLIND) * BIG_BLIND);
+  document.getElementById("btn-pot").onclick   = () => setTo(Math.round((state.currentBet + pot) / BIG_BLIND) * BIG_BLIND);
+  document.getElementById("btn-allin").onclick = () => setTo(maxTo);
+  document.getElementById("btn-raise").onclick = () => act(0, { type: "raise", to: Number(slider.value) });
+}
+
+/* ============================================================
+   9. SELF-TESTS  —  open index.html?test=1
+   ============================================================ */
+
+function runTests() {
+  const results = [];
+  const ok = (name, cond, detail) => results.push({ name, pass: !!cond, detail: detail || "" });
+  const hand = str => str.split(" ").map(card);
+  const s5 = str => score5(hand(str));
+
+  // --- category ordering ---
+  const ladder = [
+    ["High Card",       "As Kd 9h 7c 3s"],
+    ["Pair",            "As Ad 9h 7c 3s"],
+    ["Two Pair",        "As Ad 9h 9c 3s"],
+    ["Three of a Kind", "As Ad Ah 9c 3s"],
+    ["Straight",        "9s 8d 7h 6c 5s"],
+    ["Flush",           "As Js 9s 7s 3s"],
+    ["Full House",      "As Ad Ah 9c 9s"],
+    ["Four of a Kind",  "As Ad Ah Ac 9s"],
+    ["Straight Flush",  "9s 8s 7s 6s 5s"],
+  ];
+  for (let i = 0; i < ladder.length; i++) {
+    ok(`${ladder[i][0]} is named correctly`, describeScore(s5(ladder[i][1])) === ladder[i][0],
+       describeScore(s5(ladder[i][1])));
+    if (i > 0) {
+      ok(`${ladder[i][0]} beats ${ladder[i - 1][0]}`, s5(ladder[i][1]) > s5(ladder[i - 1][1]));
+    }
+  }
+
+  // --- the wheel ---
+  ok("A-2-3-4-5 is a straight", describeScore(s5("As 2d 3h 4c 5s")) === "Straight");
+  ok("wheel loses to 6-high straight", s5("As 2d 3h 4c 5s") < s5("2s 3d 4h 5c 6s"));
+  ok("wheel beats a pair of aces", s5("As 2d 3h 4c 5s") > s5("As Ad Kh Qc Js"));
+  ok("wheel ace does not play high", s5("As 2d 3h 4c 5s") < s5("Ts Jd Qh Kc As"));
+  ok("steel wheel is a straight flush", describeScore(s5("As 2s 3s 4s 5s")) === "Straight Flush");
+  ok("steel wheel loses to 6-high straight flush", s5("As 2s 3s 4s 5s") < s5("2s 3s 4s 5s 6s"));
+
+  // --- kickers ---
+  ok("AAKQJ beats AAKQT", s5("As Ad Ks Qd Js") > s5("Ah Ac Kh Qc Th"));
+  ok("aces up beats kings up", s5("As Ad Ks Kd 2s") > s5("Kh Kc Qh Qc As"));
+  ok("higher trips wins", s5("Ks Kd Kh 2c 3s") > s5("Qs Qd Qh As Ks"));
+  ok("higher flush kicker wins", s5("As Qs 9s 5s 3s") > s5("As Js 9s 5s 3s"));
+
+  // --- ties ---
+  ok("identical hands tie", s5("As Kd 9h 7c 3s") === s5("Ah Kc 9d 7s 3h"));
+  ok("suits never break a tie", s5("As Ks Qs Js 9d") === s5("Ah Kh Qh Jh 9c"));
+  ok("two players split when the board plays",
+     bestScore(hand("2c 3d Ah Kh Qh Jh Th")) === bestScore(hand("4c 5d Ah Kh Qh Jh Th")));
+
+  // --- best 5 of 7 ---
+  ok("finds the flush inside 7 cards",
+     describeScore(bestScore(hand("As Ks 2h 7s 9s 4d 3s"))) === "Flush");
+  ok("finds the straight inside 7 cards",
+     describeScore(bestScore(hand("9s 8d 2h 7c 6s 5d Ah"))) === "Straight");
+  ok("prefers the full house over the flush",
+     describeScore(bestScore(hand("As Ad Ah Ks Kd 9s 3s"))) === "Full House");
+  ok("7-card wheel is found",
+     describeScore(bestScore(hand("As 2d 3h 4c 5s Kd Qh"))) === "Straight");
+  ok("board-only plays when hole cards miss",
+     bestScore(hand("2h 3d As Ks Qs Js Ts")) === bestScore(hand("7c 8d As Ks Qs Js Ts")));
+
+  // --- side pots ---
+  {
+    const mk = (name, total, folded) => ({ name, totalCommitted: total, folded: !!folded, chips: 0 });
+    const ps = [mk("short", 100), mk("mid", 500), mk("big", 500)];
+    const pots = buildPots(ps);
+    ok("two pot layers built", pots.length === 2, JSON.stringify(pots.map(p => p.amount)));
+    ok("main pot is 300", pots[0] && pots[0].amount === 300, pots[0] && pots[0].amount);
+    ok("main pot has 3 eligible", pots[0] && pots[0].eligible.length === 3);
+    ok("side pot is 800", pots[1] && pots[1].amount === 800, pots[1] && pots[1].amount);
+    ok("side pot excludes the short stack", pots[1] && !pots[1].eligible.some(p => p.name === "short"));
+  }
+  {
+    const mk = (name, total, folded) => ({ name, totalCommitted: total, folded: !!folded, chips: 0 });
+    const ps = [mk("hero", 200), mk("folder", 200, true)];
+    const pots = buildPots(ps);
+    ok("folded contributions still fund the pot", pots[0].amount === 400);
+    ok("folded player is not eligible", pots[0].eligible.length === 1 && pots[0].eligible[0].name === "hero");
+  }
+
+  // --- uncalled bets ---
+  {
+    const ps = [
+      { name: "raiser", totalCommitted: 500, chips: 500, folded: false },
+      { name: "caller", totalCommitted: 200, chips: 800, folded: true },
+    ];
+    const r = refundUncalled(ps);
+    ok("uncalled 300 is returned", r && r.amount === 300, r && r.amount);
+    ok("refund lands back in the stack", ps[0].chips === 800 && ps[0].totalCommitted === 200);
+    ok("pot after refund is 400", buildPots(ps)[0].amount === 400);
+  }
+
+  // --- chip conservation across a full hand ---
+  {
+    const before = [];
+    newGame();
+    const total = () => state.players.reduce((s, p) => s + p.chips, 0) + totalPot();
+    ok("chips conserved after blinds", total() === START_CHIPS * 4, total());
+    // Fold everyone around to the big blind.
+    let guard = 0;
+    while (!state.handOver && guard++ < 50) {
+      if (state.actor < 0) break;
+      act(state.actor, { type: "fold" });
+    }
+    ok("folding around ends the hand", state.handOver);
+    ok("chips conserved after the hand", total() === START_CHIPS * 4, total());
+    const winner = state.players.find(p => p.won > 0);
+    ok("someone won the pot", !!winner, winner && `${winner.name} +${winner.won}`);
+  }
+
+  // --- full auto-played hands stay consistent ---
+  {
+    newGame();
+    const total = () => state.players.reduce((s, p) => s + p.chips, 0) + totalPot();
+    let hands = 0, guard = 0, conserved = true;
+    while (hands < 40 && guard++ < 5000 && !state.gameOver) {
+      if (state.handOver) { hands++; startHand(); continue; }
+      if (state.actor < 0) break;
+      const p = state.players[state.actor];
+      act(state.actor, p.isBot ? decideBot(p) : decideBot({ ...p, persona: PERSONAS[1] }));
+      if (total() !== START_CHIPS * 4) { conserved = false; break; }
+    }
+    ok(`played ${hands} auto hands without stalling`, hands >= 5 || state.gameOver, `guard=${guard}`);
+    ok("chips conserved across every auto hand", conserved, total());
+    ok("no negative stacks", state.players.every(p => p.chips >= 0));
+  }
+
+  return results;
+}
+
+function renderTests() {
+  const el = document.getElementById("tests");
+  document.getElementById("app").hidden = true;
+  el.hidden = false;
+
+  let results;
+  try {
+    results = runTests();
+  } catch (e) {
+    el.innerHTML = `<h2>Self-tests</h2><div class="fail">THREW: ${e && e.stack ? e.stack : e}</div>`;
+    window.__testsPassed = false;
+    return;
+  }
+
+  const failed = results.filter(r => !r.pass);
+  el.innerHTML = `<h2>Self-tests</h2>` + results.map(r =>
+    `<div class="${r.pass ? "pass" : "fail"}">${r.pass ? "PASS" : "FAIL"} — ${r.name}` +
+    `${r.detail !== "" && !r.pass ? ` (got: ${r.detail})` : ""}</div>`
+  ).join("") +
+  `<div class="summary ${failed.length ? "fail" : "pass"}">` +
+  `${results.length - failed.length}/${results.length} passed` +
+  `${failed.length ? ` — ${failed.length} FAILED` : " — ALL GOOD"}</div>`;
+
+  window.__testsPassed = failed.length === 0;
+  window.__testsTotal = results.length;
+  window.__testsFailed = failed.map(f => f.name);
+  console.log(`self-tests: ${results.length - failed.length}/${results.length} passed`);
+  if (failed.length) console.error("failed:", failed.map(f => f.name));
+}
+
+/* ============================================================
+   10. BOOT
+   ============================================================ */
+
+// Exposed so a headless driver can inspect and steer the game.
+window.__poker = {
+  get state() { return state; },
+  act, decideBot, startHand, newGame, bestScore, score5, buildPots, card,
+  totalPot, describeScore,
+  chipsInPlay: () => state.players.reduce((s, p) => s + p.chips, 0) + totalPot(),
+};
+
+if (params.has("test")) {
+  renderTests();
+} else {
+  newGame();
+}
+</script>
+</body>
+</html>
